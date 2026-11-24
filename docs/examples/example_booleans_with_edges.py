@@ -30,7 +30,7 @@ intersection_lines = [Line(V[i], V[j]) for i, j in E.tolist()]
 # =============================================================================
 
 viewer = Viewer()
-viewer.scene.add(mesh, lineswidth=1, show_points=False)
+viewer.scene.add(mesh, linewidth=1, show_points=False)
 group = viewer.scene.add_group(name="Intersection curve")
 group.add_from_list(intersection_lines, linewidth=3, linecolor=(1.0, 0.0, 0.0))
 
