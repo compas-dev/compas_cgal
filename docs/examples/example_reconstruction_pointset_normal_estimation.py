@@ -41,7 +41,7 @@ for p, v in zip(points, vectors):
 # ==============================================================================
 
 config = Config()
-config.unit = "mm"
+config.measurement.unit = "mm"
 
 viewer = Viewer(config=config)
 

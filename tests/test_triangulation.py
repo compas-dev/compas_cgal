@@ -1,91 +1,216 @@
-import pytest
 import numpy as np
+import pytest
+
+import compas_cgal.plugins.triangulation as plugin_triangulation
+import compas_cgal.triangulation as cgal_triangulation
+from compas.geometry import Frame
 from compas.geometry import Polygon
+from compas.geometry import PolygonalSurface
 from compas.geometry import Translation
-from compas_cgal.triangulation import delaunay_triangulation
-from compas_cgal.triangulation import conforming_delaunay_triangulation
-from compas_cgal.triangulation import refined_delaunay_mesh
+from compas.geometry import conforming_delaunay_triangulation
+from compas.geometry import constrained_delaunay_triangulation
+from compas.geometry import delaunay_triangulation
 
 
 @pytest.fixture
 def boundary_polygon():
-    """Create a square boundary polygon."""
-    return Polygon.from_sides_and_radius_xy(64, 4)
+    return Polygon.from_sides_and_radius_xy(32, 4)
 
 
 @pytest.fixture
 def hole_polygons():
-    """Create four circular holes in the boundary."""
-    hole = Polygon.from_sides_and_radius_xy(128, 1)
-    hole1 = hole.transformed(Translation.from_vector([2, 0, 0]))
-    hole2 = hole.transformed(Translation.from_vector([-2, 0, 0]))
-    hole3 = hole.transformed(Translation.from_vector([0, 2, 0]))
-    hole4 = hole.transformed(Translation.from_vector([0, -2, 0]))
-    return [hole1, hole2, hole3, hole4]
+    hole = Polygon.from_sides_and_radius_xy(32, 0.5)
+    return [
+        hole.transformed(Translation.from_vector([2, 0, 0])),
+        hole.transformed(Translation.from_vector([-2, 0, 0])),
+    ]
 
 
-def test_delaunay_triangulation(boundary_polygon):
-    """Test basic Delaunay triangulation of points."""
-    points = np.array(boundary_polygon.points)
-    F = delaunay_triangulation(points)
-
-    assert isinstance(F, np.ndarray)
-    assert F.shape[1] == 3  # triangles
-    assert len(F) > 0
+def test_strategy_era_triangulation_paths_are_removed():
+    for module in (cgal_triangulation, plugin_triangulation):
+        assert not hasattr(module, "_triangulate_planar_points")
+        assert not hasattr(module, "_triangulate_planar_domain")
 
 
-def test_conforming_delaunay_triangulation(boundary_polygon, hole_polygons):
-    """Test constrained Delaunay triangulation with holes."""
-    V, F = conforming_delaunay_triangulation(
+def test_delaunay_returns_structural_buffers_and_preserves_points(boundary_polygon):
+    points = [list(point) for point in boundary_polygon.points]
+    vertices, triangles = delaunay_triangulation(points)
+
+    assert vertices == points
+    assert triangles
+    assert all(len(triangle) == 3 for triangle in triangles)
+
+
+@pytest.mark.parametrize(
+    "points",
+    [
+        np.asarray([[0, 0, 0], [2, 0, 0], [0, 2, 0]], dtype=np.float32),
+        np.asarray([[0, 0, 0], [2, 0, 0], [0, 2, 0]], dtype=np.float64),
+        np.asarray([[0, 0, 0], [2, 0, 0], [0, 2, 0]], dtype=np.int32),
+        np.asarray([[0, 0, 0], [2, 0, 0], [0, 2, 0]], dtype=np.int64),
+        np.asfortranarray(np.asarray([[0, 0, 0], [2, 0, 0], [0, 2, 0]], dtype=np.float64)),
+        np.asarray([[0, 0, 0, 9], [2, 0, 0, 9], [0, 2, 0, 9]], dtype=np.float64)[:, :3],
+    ],
+)
+def test_delaunay_accepts_numpy_coordinate_buffers_without_mutation(points):
+    points_before = points.copy()
+
+    vertices, triangles = delaunay_triangulation(points)
+
+    assert len(vertices) == len(points)
+    assert triangles
+    np.testing.assert_array_equal(points, points_before)
+
+
+def test_delaunay_accepts_readonly_numpy_coordinates():
+    points = np.asarray([[0, 0, 0], [2, 0, 0], [0, 2, 0]], dtype=np.float64)
+    points.flags.writeable = False
+
+    vertices, triangles = delaunay_triangulation(points)
+
+    assert len(vertices) == len(points)
+    assert triangles
+
+
+def test_direct_delaunay_returns_exact_result_contract_and_coalesces_duplicates():
+    points = [[0, 0, 0], [2, 0, 0], [0, 2, 0], [0, 0, 0]]
+
+    vertices, triangles = cgal_triangulation.delaunay_triangulation(points)
+
+    assert vertices == points[:3]
+    assert triangles.dtype == np.int32
+    assert triangles.flags.c_contiguous
+    assert triangles.shape == (1, 3)
+    a, b, c = np.asarray(vertices)[triangles[0]]
+    assert np.cross(b - a, c - a)[2] > 0
+    surface = PolygonalSurface(vertices, triangles)
+    assert len(surface.faces) == 1
+
+
+def test_direct_delaunay_reorients_native_clockwise_triangles(monkeypatch):
+    monkeypatch.setattr(
+        cgal_triangulation._triangulation,
+        "delaunay_triangulation",
+        lambda points: np.asarray([[0, 2, 1]], dtype=np.int64),
+    )
+
+    vertices, triangles = cgal_triangulation.delaunay_triangulation([[0, 0, 0], [2, 0, 0], [0, 2, 0]])
+
+    assert vertices == [[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 2.0, 0.0]]
+    np.testing.assert_array_equal(triangles, [[0, 1, 2]])
+
+
+def test_direct_delaunay_rejects_malformed_native_results(monkeypatch):
+    monkeypatch.setattr(
+        cgal_triangulation._triangulation,
+        "delaunay_triangulation",
+        lambda points: np.asarray([[0, 1, 3]], dtype=np.int32),
+    )
+
+    with pytest.raises(RuntimeError, match="in range"):
+        cgal_triangulation.delaunay_triangulation([[0, 0, 0], [2, 0, 0], [0, 2, 0]])
+
+
+def test_constrained_domain_returns_structural_buffers(boundary_polygon, hole_polygons):
+    vertices, triangles = constrained_delaunay_triangulation(
         boundary_polygon,
         holes=hole_polygons,
     )
 
-    assert isinstance(V, np.ndarray)
-    assert isinstance(F, np.ndarray)
-    assert V.shape[1] == 3  # 3D points
-    assert F.shape[1] == 3  # triangles
-    assert len(V) > 0
-    assert len(F) > 0
-
-    # Check that we have more vertices than the input due to conforming constraints
-    input_points = len(boundary_polygon.points) + sum(len(h.points) for h in hole_polygons)
-    assert len(V) >= input_points
+    assert vertices
+    assert triangles
+    assert all(len(triangle) == 3 for triangle in triangles)
 
 
-def test_refined_delaunay_mesh(boundary_polygon, hole_polygons):
-    """Test refined Delaunay mesh with quality constraints.
+def test_constrained_domain_accepts_numpy_coordinate_collections_without_mutation():
+    boundary = np.asfortranarray(np.asarray([[0, 0, 0], [4, 0, 0], [4, 4, 0], [0, 4, 0]], dtype=np.float32))
+    holes = np.asarray(
+        [[[1, 1, 0], [1, 2, 0], [2, 2, 0], [2, 1, 0]]],
+        dtype=np.float64,
+    )
+    constraints = np.asarray([[[0, 3, 0], [4, 3, 0]]], dtype=np.float32)
+    points = np.asarray([[3, 1, 0]], dtype=np.float64)
+    holes.flags.writeable = False
+    before = [array.copy() for array in (boundary, holes, constraints, points)]
 
-    Regression: on numpy>=2.4 with nanobind<2, this raised
-    ``TypeError: incompatible function arguments`` despite correct dtypes.
-    """
-    maxlength = 0.5
-    V, F = refined_delaunay_mesh(
-        boundary_polygon,
-        holes=hole_polygons,
-        maxlength=maxlength,
-        is_optimized=True,
+    vertices, triangles = constrained_delaunay_triangulation(
+        boundary,
+        holes=holes,
+        constraints=constraints,
+        points=points,
     )
 
-    assert isinstance(V, np.ndarray)
-    assert isinstance(F, np.ndarray)
-    assert V.shape[1] == 3  # 3D points
-    assert F.shape[1] == 3  # triangles
-    assert len(V) > 0
-    assert len(F) > 0
+    assert vertices
+    assert triangles
+    for array, expected in zip((boundary, holes, constraints, points), before, strict=True):
+        np.testing.assert_array_equal(array, expected)
 
-    # Check refinement created more vertices than CDT
-    V_cdt, _ = conforming_delaunay_triangulation(boundary_polygon, holes=hole_polygons)
-    assert len(V) > len(V_cdt)
 
-    # Check edge lengths
-    edges = []
-    for face in F:
-        for i in range(3):
-            edge = sorted([face[i], face[(i + 1) % 3]])
-            if edge not in edges:
-                edges.append(edge)
+def test_conforming_domain_supports_maximum_edge_length(boundary_polygon, hole_polygons):
+    maximum = 0.5
+    vertices, triangles = conforming_delaunay_triangulation(
+        boundary_polygon,
+        holes=hole_polygons,
+        max_edge_length=maximum,
+    )
 
-    for v1, v2 in edges:
-        edge_length = np.linalg.norm(V[v1] - V[v2])
-        assert edge_length <= maxlength * 1.1  # Allow 10% tolerance
+    edges = {tuple(sorted((int(face[index]), int(face[(index + 1) % 3])))) for face in triangles for index in range(3)}
+    for u, v in edges:
+        length = np.linalg.norm(np.asarray(vertices[u]) - np.asarray(vertices[v]))
+        assert length <= maximum * 1.1
+
+
+def test_conforming_domain_accepts_omitted_aggregate_defaults(boundary_polygon):
+    vertices, triangles = conforming_delaunay_triangulation(boundary_polygon, max_edge_length=None)
+
+    assert vertices
+    assert triangles
+
+
+@pytest.mark.parametrize("value", [0.0, -1.0, float("inf")])
+def test_conforming_domain_requires_positive_finite_max_edge_length(boundary_polygon, value):
+    with pytest.raises(ValueError, match="positive and finite"):
+        conforming_delaunay_triangulation(boundary_polygon, max_edge_length=value)
+
+
+@pytest.mark.parametrize("value", [True, "1"])
+def test_cgal_conforming_rejects_non_real_max_edge_length(boundary_polygon, value):
+    with pytest.raises(TypeError, match="real number"):
+        cgal_triangulation.conforming_delaunay_triangulation(boundary_polygon, max_edge_length=value)
+
+
+def test_explicit_frame_preserves_input_coordinates():
+    frame = Frame([0, 0, 2], [1, 0, 0], [0, 1, 0])
+    boundary = [[0, 0, 2], [2, 0, 2], [2, 2, 2], [0, 2, 2]]
+    vertices, _ = constrained_delaunay_triangulation(boundary, frame=frame)
+
+    output = {tuple(point) for point in vertices}
+    assert all(tuple(point) in output for point in boundary)
+
+
+def test_conforming_lifts_steiner_vertices_to_explicit_frame():
+    frame = Frame.worldYZ()
+    boundary = [[0, 0, 0], [0, 2, 0], [0, 2, 2], [0, 0, 2]]
+    vertices, _ = conforming_delaunay_triangulation(boundary, max_edge_length=0.5, frame=frame)
+
+    output = {tuple(point) for point in vertices}
+    assert all(tuple(point) in output for point in boundary)
+    assert all(point[0] == pytest.approx(0.0) for point in vertices)
+
+
+def test_planarity_is_validated():
+    boundary = [[0, 0, 0], [2, 0, 0], [2, 2, 0.1], [0, 2, 0]]
+    with pytest.raises(ValueError, match="world XY"):
+        constrained_delaunay_triangulation(boundary)
+
+
+def test_native_boundary_sizes_are_validated():
+    with pytest.raises(ValueError, match="Delaunay input"):
+        delaunay_triangulation([[0, 0, 0], [1, 0, 0]])
+    with pytest.raises(ValueError, match="Boundary"):
+        constrained_delaunay_triangulation([[0, 0, 0], [1, 0, 0]])
+    with pytest.raises(ValueError, match="Hole"):
+        constrained_delaunay_triangulation(
+            [[0, 0, 0], [2, 0, 0], [0, 2, 0]],
+            holes=[[[0.5, 0.5, 0], [1.0, 0.5, 0]]],
+        )

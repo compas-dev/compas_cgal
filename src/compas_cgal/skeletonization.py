@@ -1,15 +1,28 @@
-import numpy as np
-from compas.plugins import plugin
+from compas.typing import VerticesFaces
 
-from compas_cgal import _skeletonization  # type: ignore
-from compas_cgal import _types_std  # noqa: F401  # type: ignore
+from compas_cgal import _skeletonization
+from compas_cgal import _types_std  # noqa: F401
 
+from ._mesh import as_native_mesh
 from .types import PolylinesNumpySkeleton
 from .types import SkeletonVertexMapping
-from .types import VerticesFaces
+
+__all__ = ["mesh_skeleton", "mesh_skeleton_with_mapping"]
 
 
-@plugin(category="mesh")
+def _validate_skeleton_result(result, operation):
+    """Check paired native skeleton vectors without asserting numerical correctness."""
+    if len(result) != 4:
+        raise RuntimeError(f"CGAL {operation} should return start points, end points, and two vertex mappings.")
+    start_points, end_points, start_vertex_indices, end_vertex_indices = result
+    if len(start_points) != len(end_points) or len(start_points) % 3:
+        raise RuntimeError(f"CGAL {operation} should return equally sized XYZ start and end point vectors.")
+    edge_count = len(start_points) // 3
+    if len(start_vertex_indices) != edge_count or len(end_vertex_indices) != edge_count:
+        raise RuntimeError(f"CGAL {operation} returned {edge_count} edges, {len(start_vertex_indices)} start mappings, and {len(end_vertex_indices)} end mappings.")
+    return result
+
+
 def mesh_skeleton(mesh: VerticesFaces) -> PolylinesNumpySkeleton:
     """Compute the geometric skeleton of a triangle mesh using mean curvature flow.
 
@@ -42,13 +55,17 @@ def mesh_skeleton(mesh: VerticesFaces) -> PolylinesNumpySkeleton:
     -----
     The input mesh must be manifold and closed.
     The skeleton is computed using mean curvature flow.
+
+    Warnings
+    --------
+    Skeletonization results are currently known to be geometrically incorrect
+    for some inputs. Treat this operation as experimental; the return type
+    describes the data contract, not the correctness of the result.
     """
-    V, F = mesh
-    V_numpy = np.asarray(V, dtype=np.float64, order="C")  # Ensure C-contiguous
-    F_numpy = np.asarray(F, dtype=np.int32, order="C")  # Ensure C-contiguous
+    V_numpy, F_numpy = as_native_mesh(mesh, "mesh")
 
     # Get start and end points as flattened vectors
-    start_points, end_points, _, _ = _skeletonization.mesh_skeleton(V_numpy, F_numpy)
+    start_points, end_points, _, _ = _validate_skeleton_result(_skeletonization.mesh_skeleton(V_numpy, F_numpy), "mesh skeletonization")
 
     # Convert flattened vectors to list of point coordinates
     edges = []
@@ -60,7 +77,6 @@ def mesh_skeleton(mesh: VerticesFaces) -> PolylinesNumpySkeleton:
     return edges
 
 
-@plugin(category="mesh")
 def mesh_skeleton_with_mapping(mesh: VerticesFaces) -> tuple[PolylinesNumpySkeleton, SkeletonVertexMapping]:
     """Compute the geometric skeleton of a triangle mesh with vertex correspondence mapping.
 
@@ -103,13 +119,20 @@ def mesh_skeleton_with_mapping(mesh: VerticesFaces) -> tuple[PolylinesNumpySkele
     (The set might be empty for some skeleton vertices that don't correspond
     to any original vertex.)
 
+    Warnings
+    --------
+    Skeletonization results are currently known to be geometrically incorrect
+    for some inputs. Treat this operation as experimental; the return type
+    describes the data contract, not the correctness of the result.
+
     """
-    V, F = mesh
-    V_numpy = np.asarray(V, dtype=np.float64, order="C")  # Ensure C-contiguous
-    F_numpy = np.asarray(F, dtype=np.int32, order="C")  # Ensure C-contiguous
+    V_numpy, F_numpy = as_native_mesh(mesh, "mesh")
 
     # Get start and end points and vertex indices
-    start_points, end_points, start_vertex_indices, end_vertex_indices = _skeletonization.mesh_skeleton(V_numpy, F_numpy)
+    start_points, end_points, start_vertex_indices, end_vertex_indices = _validate_skeleton_result(
+        _skeletonization.mesh_skeleton(V_numpy, F_numpy),
+        "mesh skeletonization with mapping",
+    )
 
     # Convert flattened vectors to list of point coordinates
     edges = []

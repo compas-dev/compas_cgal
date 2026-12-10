@@ -26,7 +26,7 @@ cloud_reduced.transform(Translation.from_vector([-1000, 0, 0]))
 # =============================================================================
 
 config = Config()
-config.unit = "mm"
+config.measurement.unit = "mm"
 
 viewer = Viewer(config=config)
 

@@ -61,7 +61,7 @@ NB_MODULE(_new_module, m) {
 Rebuild the project with:
 
 ``` bash
-pip install --no-build-isolation -ve . -Ceditable.rebuild=true
+uv sync --reinstall-package compas-cgal
 ```
 
 ### CMake
@@ -81,32 +81,45 @@ add_nanobind_module(_new_module src/new_module.cpp)
 > types with the same names, as this will result in errors even if they
 > are in different namespaces and libraries.
 
-### Python Binding
+### Python Wrapper and Plugin Registration
 
-Add the new python submodule in `src/compas_cgal/__init__.py`:
-
-``` python
-__all_plugins__ = [
-    ...
-    "compas_cgal.new_module",
-]
-```
-
-Implement the submodule in `src/compas_cgal/new_module.py`:
+Each compiled extension is a private module such as
+`compas_cgal._new_module`. Add a matching `.pyi` file and import the extension
+from the public wrapper that owns the operation:
 
 ``` python
-from compas_cgal.compas_cgal_ext import new_module
+from compas_cgal import _new_module
+
 
 def new_function():
-    ...
-    result_from_cplusplus = new_module.python_function_name()
+    result = _new_module.python_function_name()
     ...
 ```
+
+Only register a function as a plugin when it implements an existing COMPAS
+extension point. Plugin modules live in `src/compas_cgal/plugins`, are listed
+individually under `[project.entry-points."compas.plugins"]`, and must remain
+cheap to discover. Import the public wrapper inside the decorated function and
+declare the specific compiled module as its requirement:
+
+``` python
+from compas.plugins import plugin
+
+
+@plugin(category="example", requires=["compas_cgal._new_module"])
+def _new_operation(...):
+    from compas_cgal.new_module import new_function
+
+    return new_function(...)
+```
+
+Do not add plugin decorators for standalone APIs that have no matching core
+extension point.
 
 After creating new source files, you must rebuild the project with:
 
 ``` bash
-pip install --no-build-isolation -ve .
+uv sync --reinstall-package compas-cgal
 ```
 
 ## Document, Test, and Format
@@ -114,11 +127,13 @@ pip install --no-build-isolation -ve .
 ### Documentation
 
 Document your scripts with a screenshot in `docs/examples`.
-Documentation can be build with:
+Build documentation strictly with:
 
 ``` bash
-invoke docs
+uv run --group docs mkdocs build --strict
 ```
+
+The equivalent compatibility command is `uv run invoke docs`.
 
 Scripts should be profiled for performance checks:
 
@@ -148,17 +163,25 @@ add a simplest possible test, this will help you run all the tests to
 know if everything is working.
 
 ``` bash
-invoke test
+uv run pytest
 ```
+
+The equivalent compatibility command is `uv run invoke test`.
 
 ### Formatting
 
 Run the formatter to ensure consistent code style:
 
 ``` bash
-invoke format
-invoke lint
+uv run ruff format .
+uv run ruff check --fix .
+uv run ruff format --check .
+uv run ruff check .
+uv run pyright
 ```
+
+Existing shared actions may use `uv run invoke check`; the direct commands above
+remain the authoritative local and CI operations.
 
 ## GitHub Pull Request
 

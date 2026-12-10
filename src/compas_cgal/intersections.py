@@ -1,19 +1,22 @@
-import numpy as np
-from compas.plugins import plugin
+from __future__ import annotations
 
-from compas_cgal import _intersections  # type: ignore
-from compas_cgal import _types_std  # type: ignore
+from compas.typing import VerticesFaces
 
+from compas_cgal import _intersections
+from compas_cgal import _types_std  # noqa: F401
+
+from ._mesh import as_native_mesh
+from ._mesh import validate_polylines
 from .types import PolylinesNumpy
-from .types import VerticesFaces
+
+__all__ = ["intersection_mesh_mesh"]
 
 
-@plugin(category="intersections")
 def intersection_mesh_mesh(
     A: VerticesFaces,
     B: VerticesFaces,
 ) -> PolylinesNumpy:
-    """Compute the intersection of tow meshes.
+    """Compute the intersection of two triangle meshes.
 
     Parameters
     ----------
@@ -29,26 +32,21 @@ def intersection_mesh_mesh(
 
     Examples
     --------
-    >>> from compas.geometry import Box, Sphere, Polyline
-    >>> from compas_cgal.intersections import intersection_mesh_mesh
+    >>> from compas.geometry import Box, Frame, Polyline, Sphere, intersection_mesh_mesh
 
     >>> box = Box(1)
-    >>> sphere = Sphere(0.5, point=[1, 1, 1])
+    >>> sphere = Sphere(0.5, frame=Frame(point=[1, 1, 1]))
 
-    >>> A = box.to_vertices_and_faces(triangulated=True)
-    >>> B = sphere.to_vertices_and_faces(u=32, v=32, triangulated=True)
+    >>> A = box.to_tessellation().to_vertices_and_triangles()
+    >>> B = sphere.to_tessellation(nu=32, nv=32).to_vertices_and_triangles()
 
     >>> result = intersection_mesh_mesh(A, B)
     >>> polylines = [Polyline(points) for points in result]
 
     """
-    VA, FA = A
-    VB, FB = B
-    VA = np.asarray(VA, dtype=np.float64, order="C")
-    FA = np.asarray(FA, dtype=np.int32, order="C")
-    VB = np.asarray(VB, dtype=np.float64, order="C")
-    FB = np.asarray(FB, dtype=np.int32, order="C")
+    VA, FA = as_native_mesh(A, "A")
+    VB, FB = as_native_mesh(B, "B")
 
-    pointsets: _types_std.VectorRowMatrixXd = _intersections.intersection_mesh_mesh(VA, FA, VB, FB)
+    pointsets = _intersections.intersection_mesh_mesh(VA, FA, VB, FB)
 
-    return pointsets
+    return validate_polylines(pointsets, "mesh intersection")

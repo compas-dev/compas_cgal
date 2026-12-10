@@ -27,41 +27,41 @@ git clone https://github.com/compas-dev/compas_cgal.git
 cd compas_cgal
 ```
 
-Then use any one of the following package managers.
-
-### Using conda
-
-```bash
-conda env create -f environment.yml
-conda activate cgal-dev
-```
-
-The environment installs CMake, COMPAS, the development and documentation requirements, and builds `compas_cgal` itself.
-
-### Using uv
+Use [uv](https://docs.astral.sh/uv/) to reproduce the locked development
+environment in `.venv`:
 
 [uv](https://docs.astral.sh/uv/) sets up an isolated environment in `.venv`.
 
 ```bash
-uv venv --python 3.12
-uv pip install -r requirements.txt -r requirements-dev.txt -r requirements-viz.txt
-uv pip install -e . --no-build-isolation
+uv sync --frozen --group dev
 ```
 
-Activate the environment with `.venv\Scripts\activate` on Windows or `source .venv/bin/activate` on macOS/Linux.
+The editable native extension is built by the sync. Rebuild it after C++ changes
+with `uv sync --reinstall-package compas-cgal`. CMake, Ninja, nanobind, and the
+Python build backend are locked development dependencies. A platform C++20
+compiler remains an explicit system prerequisite.
 
-### Using pixi
-
-[pixi](https://pixi.sh/) resolves the conda and PyPI dependencies from the `[tool.pixi]` tables in `pyproject.toml`,
-locked in `pixi.lock`, and builds the package in editable mode.
+Direct tool commands are authoritative. Existing contributor and shared-action
+workflows may continue to use the thin Invoke facade during migration:
 
 ```bash
-pixi install
-pixi run test
+uv run invoke test
+uv run invoke docs
+uv run invoke check
 ```
 
-Other tasks are `pixi run lint` and `pixi run format-check`, and `pixi shell` opens an activated shell.
-The manifest is solved for `linux-64` and `osx-arm64` only, on Windows use conda or uv.
+These commands do not hide native provisioning: the initial build and every C++
+rebuild still use the explicit `uv sync` commands above.
+
+`pyproject.toml` declares the supported COMPAS 3 range, and `uv.lock` records
+the exact release from PyPI used for development and CI. For coordinated local
+development, use an uncommitted uv override.
+
+Install COMPAS Viewer 3 from the lock to run the visualization examples.
+
+```bash
+uv sync --frozen --group viz
+```
 
 ## Dev Install
 
@@ -72,21 +72,22 @@ To contribute, see [the developer guide](devguide.md).
 Install the docs toolchain once:
 
 ```bash
-pip install -r requirements-docs.txt
+uv sync --frozen --group docs
 ```
 
 Build the site (always works, no network/socket needed):
 
 ```bash
-mkdocs build
+uv run mkdocs build --strict
 ```
 
 Output is written to `./site/`. Open `site/index.html` directly, or serve it locally:
 
 ```bash
-mkdocs serve -a 127.0.0.1:49500
+uv run mkdocs serve -a 127.0.0.1:49500
 ```
 
 A high port like `49500` avoids the Windows reserved-port ranges (Hyper-V/WSL2) that cause `PermissionError: [WinError 10013]` on the default port 8000.
 
-CI deploys via `mkdocs gh-deploy --force` on every push to `main` (`.github/workflows/docs.yml`).
+Pull requests build the documentation in strict mode. Versioned deployment is a
+release step and uses the already validated source revision.

@@ -1,22 +1,26 @@
+from __future__ import annotations
+
 import numpy as np
-from compas.plugins import plugin
+from compas.typing import IndicesLike
+from compas.typing import VerticesFaces
 
-from compas_cgal import _meshing  # type: ignore
-from compas_cgal import _types_std  # noqa: F401  # type: ignore
+from compas_cgal import _meshing
+from compas_cgal import _types_std  # noqa: F401
 
-from .types import VerticesFaces
+from ._mesh import as_native_indices
+from ._mesh import as_native_mesh
+from ._mesh import validate_native_mesh
+from .types import DualMeshNumpy
 from .types import VerticesFacesNumpy
 
+__all__ = ["trimesh_dual", "trimesh_remesh"]
 
-@plugin(category="trimesh", pluggable_name="trimesh_remesh")
+
 def trimesh_remesh(
     mesh: VerticesFaces,
     target_edge_length: float,
     number_of_iterations: int = 10,
     do_project: bool = True,
-    protect_boundary: bool = False,
-    protect_sharp_edges_angle_deg: float = 0.0,
-    keep_points=None,
 ) -> VerticesFacesNumpy:
     """Remeshing of a triangle mesh.
 
@@ -24,68 +28,38 @@ def trimesh_remesh(
     ----------
     mesh
         The mesh to remesh.
-    target_edge_length : float
+    target_edge_length
         The target edge length.
-    number_of_iterations : int, optional
+    number_of_iterations
         Number of remeshing iterations.
-    do_project : bool, optional
+    do_project
         If True, reproject vertices onto the input surface when they are created or displaced.
-    protect_boundary : bool, optional
-        If True, constrain all boundary edges so they are NOT split, collapsed,
-        or flipped during remeshing. Use this to preserve the input mesh's
-        boundary curve verbatim — including sharp corners that the default
-        smoothing pass would otherwise round.
-    protect_sharp_edges_angle_deg : float, optional
-        Dihedral threshold in degrees for interior feature detection. Edges
-        whose adjacent faces form a dihedral angle ≥ this value are marked
-        constrained and preserved. ``0.0`` disables interior-feature
-        detection (default).
-    keep_points : array-like, optional
-        An Nx3 array of points. The mesh vertex coincident with each point
-        (matched by coordinate, within tolerance) is pinned: it is neither
-        moved nor removed during remeshing, while the edges between such
-        points are still re-sampled. Use this to keep only specific vertices
-        — e.g. the four corners of an open patch — rather than the whole
-        boundary. ``None`` disables (default).
 
     Returns
     -------
-    VerticesFacesNumpy
-
-    Notes
-    -----
-    Without ``protect_boundary`` or ``protect_sharp_edges_angle_deg`` set,
-    boundary edges follow CGAL's default remeshing behaviour: re-sampled
-    to ``target_edge_length`` (visible corner rounding is the cost).
+    tuple[numpy.ndarray, numpy.ndarray]
+        Native vertex and triangle arrays of the remeshed geometry.
 
     Examples
     --------
-    >>> from compas.geometry import Sphere, Polyhedron
-    >>> from compas_cgal.meshing import mesh_remesh
-
-    >>> sphere = Sphere(0.5, point=[1, 1, 1])
-    >>> mesh = sphere.to_vertices_and_faces(u=32, v=32, triangulated=True)
-
-    >>> V, F = mesh_remesh(mesh, 1.0)
-    >>> shape = Polyhedron(V.tolist(), F.tolist())
+    >>> from compas.geometry import Sphere
+    >>> from compas_cgal.meshing import trimesh_remesh
+    >>> mesh = Sphere(0.5).to_tessellation(nu=32, nv=32).to_vertices_and_triangles()
+    >>> vertices, triangles = trimesh_remesh(mesh, 0.1)
 
     """
-    V, F = mesh
-    V = np.asarray(V, dtype=np.float64, order="C")
-    F = np.asarray(F, dtype=np.int32, order="C")
-    if keep_points is None:
-        keep_points = np.empty((0, 3), dtype=np.float64)
-    keep_points = np.asarray(keep_points, dtype=np.float64, order="C").reshape(-1, 3)
-    return _meshing.pmp_trimesh_remesh(
+    V, F = as_native_mesh(mesh, "mesh")
+    result = _meshing.pmp_trimesh_remesh(
         V,
         F,
         target_edge_length,
         number_of_iterations,
         do_project,
-        protect_boundary,
-        protect_sharp_edges_angle_deg,
-        keep_points,
+        False,
+        0.0,
+        np.empty((0, 3), dtype=np.float64),
     )
+    return validate_native_mesh(result, "remeshing")
 
 
 def trimesh_dual(
@@ -94,8 +68,8 @@ def trimesh_dual(
     number_of_iterations: int = 10,
     angle_radians: float = 0.9,
     scale_factor: float = 1.0,
-    fixed_vertices: list[int] = [],
-) -> tuple[np.ndarray, list[list[int]]]:
+    fixed_vertices: IndicesLike = (),
+) -> DualMeshNumpy:
     """Create a dual mesh from a triangular mesh with variable-length faces.
 
     Parameters
@@ -111,7 +85,7 @@ def trimesh_dual(
     scale_factor
         Scale factor for inner vertices.
     fixed_vertices
-        List of vertex indices to keep fixed during remeshing.
+        Non-boolean integer vertex indices to keep fixed during remeshing.
 
     Returns
     -------
@@ -131,8 +105,23 @@ def trimesh_dual(
     3. Creating proper connections for boundary edges
 
     """
-    V, F = mesh
-    V = np.asarray(V, dtype=np.float64, order="C")
-    F = np.asarray(F, dtype=np.int32, order="C")
-    fixed_vertices = np.asarray(fixed_vertices, dtype=np.int32, order="C")  # type: ignore
-    return _meshing.pmp_trimesh_remesh_dual(V, F, fixed_vertices, length_factor, number_of_iterations, angle_radians, scale_factor)
+    V, F = as_native_mesh(mesh, "mesh")
+    fixed_vertices_array = as_native_indices(fixed_vertices, "fixed_vertices", dimensions=1)
+    if fixed_vertices_array.size and (fixed_vertices_array.min() < 0 or fixed_vertices_array.max() >= len(V)):
+        raise IndexError("fixed_vertices contains an out-of-range vertex index.")
+    vertices, faces, dual_vertices, dual_faces = _meshing.pmp_trimesh_remesh_dual(
+        V,
+        F,
+        fixed_vertices_array,
+        length_factor,
+        number_of_iterations,
+        angle_radians,
+        scale_factor,
+    )
+    validate_native_mesh((vertices, faces), "dual remeshing")
+    if dual_vertices.ndim != 2 or dual_vertices.shape[1] != 3:
+        raise RuntimeError("CGAL dual result vertices should have shape (N, 3).")
+    for face in dual_faces:
+        if any(index < 0 or index >= len(dual_vertices) for index in face):
+            raise RuntimeError("CGAL dual result contains an out-of-range face index.")
+    return vertices, faces, dual_vertices, dual_faces

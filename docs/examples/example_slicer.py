@@ -6,28 +6,28 @@ from compas.geometry import Plane
 from compas.geometry import Point
 from compas.geometry import Polyline
 from compas.geometry import Vector
+from compas.geometry import trimesh_slice
 from compas_viewer import Viewer
 from compas_viewer.config import Config
-
-from compas_cgal.slicer import slice_mesh
 
 # =============================================================================
 # Get Mesh from STL
 # =============================================================================
 
 FILE = Path(__file__).parent.parent.parent / "data" / "3DBenchy.stl"
-benchy = Mesh.from_stl(FILE)
-
-V, F = benchy.to_vertices_and_faces()
+mesh = Mesh.from_stl(FILE)
+mesh = mesh.triangulated()
 
 # =============================================================================
 # Get Slice planes from the bounding box
 # =============================================================================
 
-bbox = benchy.aabb()
+bbox = mesh.aabb
+zmin = min(point.z for point in bbox.points)
+zmax = max(point.z for point in bbox.points)
 normal = Vector(0, 0, 1)
 planes = []
-for i in np.linspace(bbox.zmin, bbox.zmax, 50):
+for i in np.linspace(zmin, zmax, 50):
     plane = Plane(Point(0, 0, i), normal)
     planes.append(plane)
 
@@ -35,13 +35,13 @@ for i in np.linspace(bbox.zmin, bbox.zmax, 50):
 # Slice
 # =============================================================================
 
-slicer_polylines = slice_mesh((V, F), planes)
+slicer_polylines = trimesh_slice(mesh.to_vertices_and_faces(), planes)
 
 polylines = []
 for polyline in slicer_polylines:
     points = []
     for point in polyline:
-        points.append(Point(*point))
+        points.append(Point(point[0], point[1], point[2]))
     polylines.append(Polyline(points))
 
 # ==============================================================================
@@ -52,7 +52,7 @@ config = Config()
 
 viewer = Viewer(config=config)
 
-viewer.scene.add(benchy, opacity=0.5, show_lines=False, show_points=False)
+viewer.scene.add(mesh, opacity=0.5, show_lines=False, show_points=False)
 
 for polyline in polylines:
     viewer.scene.add(polyline, linewidth=2, show_points=False)

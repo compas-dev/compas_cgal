@@ -38,7 +38,7 @@ def make_isolines(sources, offset):
 def make_split_meshes(sources, offset):
     meshes = []
     for i, (v, f) in enumerate(geodesic_isolines_split((V, F), sources, SPLIT_ISOVALUES)):
-        m = Mesh.from_vertices_and_faces(v.tolist(), f.tolist())
+        m = Mesh.from_vertices_and_faces(v, f)
         m.transform(Translation.from_vector([offset[0], offset[1], 0]))
         meshes.append((m, COLORS[i % len(COLORS)]))
     return meshes
@@ -54,7 +54,7 @@ def make_source_points(sources, offset):
 
 FILE = Path(__file__).parent.parent.parent / "data" / "elephant.off"
 mesh = Mesh.from_off(FILE)
-mesh.quads_to_triangles()
+mesh = mesh.triangulated()
 V, F = mesh.to_vertices_and_faces()
 V_np = np.array(V)
 
@@ -90,7 +90,7 @@ dist1 = heat_geodesic_distances((V, F), src1)
 
 solver = HeatGeodesicSolver((V, F))
 bbox = Box.from_points(V_np)
-src2 = list(dict.fromkeys([int(np.argmin(np.linalg.norm(V_np - c, axis=1))) for c in bbox.vertices]))
+src2 = list(dict.fromkeys([int(np.argmin(np.linalg.norm(V_np - c, axis=1))) for c in bbox.to_tessellation().vertices]))
 dist2 = solver.solve(src2)
 
 # =============================================================================
@@ -118,7 +118,7 @@ for pt in make_source_points(src1, (0, 0)):
     g1.add(pt, pointcolor=Color.black(), pointsize=20)
 
 for pl in make_isolines(src1, (X_OFF, 0)):
-    g1.add(pl, linecolor=Color.red(), lineswidth=5)
+    g1.add(pl, linecolor=Color.red(), linewidth=2)
 
 for m, c in make_split_meshes(src1, (2 * X_OFF, 0)):
     g1.add(m, facecolor=c, show_lines=False)
@@ -138,7 +138,7 @@ for pt in make_source_points(src2, (0, -Y_OFF)):
     g2.add(pt, pointcolor=Color.black(), pointsize=20)
 
 for pl in make_isolines(src2, (X_OFF, -Y_OFF)):
-    g2.add(pl, linecolor=Color.red(), lineswidth=5)
+    g2.add(pl, linecolor=Color.red(), linewidth=2)
 
 for m, c in make_split_meshes(src2, (2 * X_OFF, -Y_OFF)):
     g2.add(m, facecolor=c, show_lines=False)

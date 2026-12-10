@@ -1,7 +1,10 @@
 import pytest
 import numpy as np
 
-from compas.geometry import Box, Sphere
+from compas.geometry import Box, Frame, Sphere
+from compas.geometry import boolean_difference_mesh_mesh as core_boolean_difference
+from compas.geometry import boolean_intersection_mesh_mesh as core_boolean_intersection
+from compas.geometry import boolean_union_mesh_mesh as core_boolean_union
 from compas.datastructures import Mesh
 
 from compas_cgal.booleans import (
@@ -14,9 +17,9 @@ from compas_cgal.booleans import (
     boolean_intersection_mesh_mesh,
     boolean_intersection_mesh_mesh_with_edges,
     boolean_intersection_mesh_mesh_with_face_source,
-    boolean_union_mesh_mesh,
     boolean_union_mesh_mesh_with_edges,
     boolean_union_mesh_mesh_with_face_source,
+    boolean_union_mesh_mesh,
     split_mesh_mesh,
 )
 
@@ -25,10 +28,10 @@ from compas_cgal.booleans import (
 def box_sphere_meshes():
     """Create test box and sphere meshes."""
     box = Box.from_width_height_depth(2.0, 2.0, 2.0)
-    sphere = Sphere(1.0, point=[1, 1, 1])
+    sphere = Sphere(1.0, frame=Frame([1, 1, 1], [1, 0, 0], [0, 1, 0]))
 
-    box_mesh = box.to_vertices_and_faces(triangulated=True)
-    sphere_mesh = sphere.to_vertices_and_faces(u=32, v=32, triangulated=True)
+    box_mesh = box.to_tessellation().to_vertices_and_triangles()
+    sphere_mesh = sphere.to_tessellation(nu=32, nv=32).to_vertices_and_triangles()
 
     return box_mesh, sphere_mesh
 
@@ -36,7 +39,7 @@ def box_sphere_meshes():
 def test_boolean_union(box_sphere_meshes):
     """Test boolean union operation."""
     mesh_a, mesh_b = box_sphere_meshes
-    vertices, faces = boolean_union_mesh_mesh(mesh_a, mesh_b)
+    vertices, faces = core_boolean_union(mesh_a, mesh_b)
 
     assert isinstance(vertices, np.ndarray)
     assert isinstance(faces, np.ndarray)
@@ -54,7 +57,7 @@ def test_boolean_union(box_sphere_meshes):
 def test_boolean_difference(box_sphere_meshes):
     """Test boolean difference operation."""
     mesh_a, mesh_b = box_sphere_meshes
-    vertices, faces = boolean_difference_mesh_mesh(mesh_a, mesh_b)
+    vertices, faces = core_boolean_difference(mesh_a, mesh_b)
 
     assert isinstance(vertices, np.ndarray)
     assert isinstance(faces, np.ndarray)
@@ -72,7 +75,7 @@ def test_boolean_difference(box_sphere_meshes):
 def test_boolean_intersection(box_sphere_meshes):
     """Test boolean intersection operation."""
     mesh_a, mesh_b = box_sphere_meshes
-    vertices, faces = boolean_intersection_mesh_mesh(mesh_a, mesh_b)
+    vertices, faces = core_boolean_intersection(mesh_a, mesh_b)
 
     assert isinstance(vertices, np.ndarray)
     assert isinstance(faces, np.ndarray)
@@ -85,6 +88,83 @@ def test_boolean_intersection(box_sphere_meshes):
     mesh = Mesh.from_vertices_and_faces(vertices, faces)
     assert mesh.is_valid()
     assert mesh.euler() == 2  # Valid closed manifold
+
+
+def _tetrahedron():
+    return (
+        [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]],
+        [[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]],
+    )
+
+
+@pytest.mark.parametrize(
+    ("function", "native_name"),
+    [
+        (boolean_union_mesh_mesh, "boolean_union"),
+        (boolean_difference_mesh_mesh, "boolean_difference"),
+        (boolean_intersection_mesh_mesh, "boolean_intersection"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("invalid", "error", "message"),
+    [
+        (([[0, 0]], [[0, 0, 0]]), ValueError, r"shape \(N, 3\)"),
+        (([[0, 0, float("nan")]], [[0, 0, 0]]), ValueError, "finite"),
+        (([[0, 0, 0]], [[0, 0]]), ValueError, r"shape \(M, 3\)"),
+        (([[0, 0, 0]], np.asarray([[0, 0, 2**32]], dtype=np.int64)), OverflowError, "range supported by CGAL"),
+        (([[0, 0, 0]], [[-1, 0, 0]]), IndexError, "out of range"),
+        (([[0, 0, 0]], [[0, 0, 1]]), IndexError, "out of range"),
+    ],
+)
+def test_direct_boolean_rejects_unsafe_native_buffers(monkeypatch, function, native_name, invalid, error, message):
+    def fail_if_called(*args):
+        raise AssertionError("native boolean should not be called")
+
+    monkeypatch.setattr(f"compas_cgal.booleans._booleans.{native_name}", fail_if_called)
+
+    with pytest.raises(error, match=message):
+        function(invalid, _tetrahedron())
+
+
+def test_direct_boolean_leaves_topology_validation_to_cgal(monkeypatch):
+    captured = []
+
+    def boolean(*arrays):
+        captured.extend(arrays)
+        return np.empty((0, 3), dtype=np.float64), np.empty((0, 3), dtype=np.int32)
+
+    monkeypatch.setattr("compas_cgal.booleans._booleans.boolean_union", boolean)
+    open_triangle = ([[0, 0, 0], [1, 0, 0], [0, 1, 0]], [[0, 1, 2]])
+
+    vertices, faces = boolean_union_mesh_mesh(open_triangle, open_triangle)
+
+    assert len(captured) == 4
+    assert vertices.shape == (0, 3)
+    assert faces.shape == (0, 3)
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        (np.empty((0, 2), dtype=np.float64), np.empty((0, 3), dtype=np.int32)),
+        (np.empty((0, 3), dtype=np.float64), np.empty((0, 4), dtype=np.int32)),
+    ],
+)
+def test_direct_boolean_rejects_invalid_native_result_shape(monkeypatch, result):
+    monkeypatch.setattr("compas_cgal.booleans._booleans.boolean_union", lambda *args: result)
+
+    with pytest.raises(RuntimeError, match="CGAL Boolean result"):
+        boolean_union_mesh_mesh(_tetrahedron(), _tetrahedron())
+
+
+def test_direct_boolean_propagates_native_failure(monkeypatch):
+    def fail(*args):
+        raise RuntimeError("CGAL Boolean union failed.")
+
+    monkeypatch.setattr("compas_cgal.booleans._booleans.boolean_union", fail)
+
+    with pytest.raises(RuntimeError, match="CGAL Boolean union failed"):
+        boolean_union_mesh_mesh(_tetrahedron(), _tetrahedron())
 
 
 def test_split(box_sphere_meshes):
@@ -209,9 +289,9 @@ def test_boolean_chain_with_face_source():
     tagged with one of {0, 1, 2}."""
     from compas.geometry import Box, Cylinder, Frame, Sphere
 
-    cube = Box(2).to_vertices_and_faces(triangulated=True)
-    sphere = Sphere(0.8, point=[1, 1, 1]).to_vertices_and_faces(u=32, v=32, triangulated=True)
-    cyl = Cylinder(0.4, 4.0, Frame([0, 0, 0], [1, 0, 0], [0, 1, 0])).to_vertices_and_faces(u=32, triangulated=True)
+    cube = Box(2).to_tessellation().to_vertices_and_triangles()
+    sphere = Sphere(0.8, frame=Frame([1, 1, 1], [1, 0, 0], [0, 1, 0])).to_tessellation(nu=32, nv=32).to_vertices_and_triangles()
+    cyl = Cylinder(0.4, 4.0, Frame([0, 0, 0], [1, 0, 0], [0, 1, 0])).to_tessellation(nu=32).to_vertices_and_triangles()
 
     V, F, S = boolean_chain_with_face_source(
         [cube, sphere, cyl],
@@ -238,8 +318,8 @@ def test_boolean_chain_drilled_rounded_cube():
     runs end-to-end thanks to autorefine_triangle_soup + snap rounding."""
     from compas.geometry import Box, Cylinder, Frame, Sphere
 
-    cube = Box(2).to_vertices_and_faces(triangulated=True)
-    sphere = Sphere(1.3, point=[0, 0, 0]).to_vertices_and_faces(u=64, v=64, triangulated=True)
+    cube = Box(2).to_tessellation().to_vertices_and_triangles()
+    sphere = Sphere(1.3).to_tessellation(nu=64, nv=64).to_vertices_and_triangles()
 
     def cyl(axis, r=0.6):
         if axis == "x":
@@ -248,7 +328,7 @@ def test_boolean_chain_drilled_rounded_cube():
             frame = Frame([0, 0, 0], [0, 0, 1], [1, 0, 0])
         else:
             frame = Frame([0, 0, 0], [1, 0, 0], [0, 1, 0])
-        return Cylinder(r, 4.0, frame).to_vertices_and_faces(u=48, triangulated=True)
+        return Cylinder(r, 4.0, frame).to_tessellation(nu=48).to_vertices_and_triangles()
 
     V, F = boolean_chain(
         [cube, sphere, cyl("x"), cyl("y"), cyl("z")],

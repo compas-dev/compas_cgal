@@ -1,21 +1,20 @@
-from compas.datastructures import Mesh
 from compas.geometry import Box
+from compas.geometry import Frame
 from compas.geometry import Point
 from compas.geometry import Polyline
 from compas.geometry import Sphere
+from compas.geometry import intersection_mesh_mesh
 from compas_viewer import Viewer
-
-from compas_cgal.intersections import intersection_mesh_mesh
 
 # ==============================================================================
 # Make a box and a sphere
 # ==============================================================================
 
 box = Box(2)
-A = box.to_vertices_and_faces(triangulated=True)
+A = box.to_tessellation().to_vertices_and_triangles()
 
-sphere = Sphere(1, point=[1, 1, 1])
-B = sphere.to_vertices_and_faces(u=32, v=32, triangulated=True)
+sphere = Sphere(1, frame=Frame(point=[1, 1, 1]))
+B = sphere.to_tessellation(nu=64, nv=64, quad_diagonal="02").to_vertices_and_triangles()
 
 # ==============================================================================
 # Compute the intersections
@@ -29,7 +28,7 @@ pointsets = intersection_mesh_mesh(A, B)
 
 polylines = []
 for points in pointsets:
-    points = [Point(*point) for point in points]
+    points = [Point(point[0], point[1], point[2]) for point in points]
     polyline = Polyline(points)
     polylines.append(polyline)
 
@@ -43,23 +42,25 @@ viewer.renderer.camera.target = [0, 0, 0]
 viewer.renderer.camera.position = [4, -6, 3]
 
 viewer.scene.add(
-    Mesh.from_vertices_and_faces(*A),
+    box,
     facecolor=(1.0, 0.0, 0.0),
     show_points=False,
 )
 
 viewer.scene.add(
-    Mesh.from_vertices_and_faces(*B),
+    sphere,
     facecolor=(0.0, 1.0, 0.0),
     show_points=False,
     opacity=0.3,
+    nu=64,
+    nv=64,
 )
 
 for polyline in polylines:
     viewer.scene.add(
         polyline,
         linecolor=(0.0, 0.0, 1.0),
-        lineswidth=3,
+        linewidth=3,
         pointcolor=(0.0, 0.0, 1.0),
         pointsize=20,
         show_points=True,

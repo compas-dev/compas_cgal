@@ -1,28 +1,32 @@
 import numpy as np
 from compas.datastructures import Mesh
+from compas.typing import Float64Array
+from compas.typing import PointsLike
 
-from compas_cgal import _meshing  # type: ignore
-from compas_cgal import _types_std  # noqa: F401  # type: ignore
+from compas_cgal import _meshing
+from compas_cgal import _types_std  # noqa: F401
 
-from .types import VerticesFaces
+from ._mesh import as_native_mesh
+
+__all__ = ["project_mesh_on_mesh", "project_points_on_mesh", "pull_mesh_on_mesh", "pull_points_on_mesh"]
 
 
 def project_mesh_on_mesh(
-    mesh_source: VerticesFaces,
-    mesh_target: VerticesFaces,
-) -> VerticesFaces:
+    mesh_source: Mesh,
+    mesh_target: Mesh,
+) -> Mesh:
     """Project mesh_source vertices onto mesh_target surface.
 
     Parameters
     ----------
-    mesh_source : :attr:`compas_cgal.types.VerticesFaces`
+    mesh_source
         Mesh that is projected onto the target mesh.
-    mesh_target : :attr:`compas_cgal.types.VerticesFaces`
+    mesh_target
         Mesh that is projected onto.
 
     Returns
     -------
-    :attr:`compas_cgal.types.VerticesFaces`
+    Mesh
         The projected mesh (vertices on mesh_source surface, original faces).
 
     """
@@ -32,21 +36,21 @@ def project_mesh_on_mesh(
 
 
 def pull_mesh_on_mesh(
-    mesh_source: VerticesFaces,
-    mesh_target: VerticesFaces,
-) -> VerticesFaces:
+    mesh_source: Mesh,
+    mesh_target: Mesh,
+) -> Mesh:
     """Pull mesh_source vertices onto mesh_target surface using mesh_source normals.
 
     Parameters
     ----------
-    mesh_source : :attr:`compas_cgal.types.VerticesFaces`
+    mesh_source
         Mesh that is projected onto the target mesh.
-    mesh_target : :attr:`compas_cgal.types.VerticesFaces`
+    mesh_target
         Mesh that is projected onto.
 
     Returns
     -------
-    :attr:`compas_cgal.types.VerticesFaces`
+    Mesh
         The projected mesh (vertices on mesh_source surface, original faces).
 
     """
@@ -60,56 +64,83 @@ def pull_mesh_on_mesh(
 
 
 def project_points_on_mesh(
-    points: list[list[float]],
-    mesh: VerticesFaces,
-) -> list[list[float]]:
+    points: PointsLike,
+    mesh: Mesh,
+) -> Float64Array:
     """Project points onto a mesh by closest perpendicular distance.
 
     Parameters
     ----------
-    points : list[list[float]]
+    points
         The points to project.
-    mesh : :attr:`compas_cgal.types.VerticesFaces`
+    mesh
         Mesh that the points are projected onto.
 
     Returns
     -------
-    list[list[float]]
-        The projected points (vertices on the mesh surface).
+    numpy.ndarray
+        The projected point coordinates.
+
+    Raises
+    ------
+    ValueError
+        If `points` does not have shape `(N, 3)`.
+
+    Notes
+    -----
+    The input points are not modified. The returned C-contiguous array owns
+    its writable memory.
 
     """
-    V_target, F_target = mesh.to_vertices_and_faces(triangulated=True)
-    numpy_V_source = np.asarray(points, dtype=np.float64, order="C")
-    numpy_V_target = np.asarray(V_target, dtype=np.float64, order="C")
-    numpy_F_target = np.asarray(F_target, dtype=np.int32, order="C")
+    triangle_mesh = mesh.triangulated(None)
+    target = triangle_mesh.to_vertices_and_faces()
+    numpy_V_source = np.array(points, dtype=np.float64, order="C", copy=True)
+    if numpy_V_source.ndim != 2 or numpy_V_source.shape[1] != 3:
+        raise ValueError("points should have shape (N, 3).")
+    numpy_V_target, numpy_F_target = as_native_mesh(target, "mesh")
     _meshing.pmp_project(numpy_V_target, numpy_F_target, numpy_V_source)
 
     return numpy_V_source
 
 
-def pull_points_on_mesh(points: list[list[float]], normals: list[list[float]], mesh: VerticesFaces) -> list[list[float]]:
+def pull_points_on_mesh(points: PointsLike, normals: PointsLike, mesh: Mesh) -> Float64Array:
     """Pull points onto a mesh surface using ray-mesh intersection along normal vectors.
 
     Parameters
     ----------
-    points : list[list[float]]
+    points
         The points to pull.
-    normals : list[list[float]]
+    normals
         The normal vectors used for directing the projection.
-    mesh : :attr:`compas_cgal.types.VerticesFaces`
+    mesh
         Mesh that the points are pulled onto.
 
     Returns
     -------
-    list[list[float]]
-        The pulled points (vertices on the mesh surface).
+    numpy.ndarray
+        The pulled point coordinates.
+
+    Raises
+    ------
+    ValueError
+        If `points` does not have shape `(N, 3)` or `normals` does not have
+        the same shape as `points`.
+
+    Notes
+    -----
+    The input points and normals are not modified. The returned C-contiguous
+    array owns its writable memory.
 
     """
 
-    V_target, F_target = mesh.to_vertices_and_faces(triangulated=True)
-    numpy_V_source = np.asarray(points, dtype=np.float64, order="C")
-    numpy_N_source = np.asarray(normals, dtype=np.float64, order="C")
-    numpy_V_target = np.asarray(V_target, dtype=np.float64, order="C")
-    numpy_F_target = np.asarray(F_target, dtype=np.int32, order="C")
+    triangle_mesh = mesh.triangulated()
+    target = triangle_mesh.to_vertices_and_faces()
+    numpy_V_source = np.array(points, dtype=np.float64, order="C", copy=True)
+    numpy_N_source = np.ascontiguousarray(normals, dtype=np.float64)
+    if numpy_V_source.ndim != 2 or numpy_V_source.shape[1] != 3:
+        raise ValueError("points should have shape (N, 3).")
+    if numpy_N_source.shape != numpy_V_source.shape:
+        raise ValueError("normals should have the same shape as points.")
+    numpy_V_target, numpy_F_target = as_native_mesh(target, "mesh")
     _meshing.pmp_pull(numpy_V_target, numpy_F_target, numpy_V_source, numpy_N_source)
     return numpy_V_source

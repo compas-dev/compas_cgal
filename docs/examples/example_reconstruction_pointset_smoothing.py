@@ -24,7 +24,7 @@ smoothed_points = Pointcloud(pointset_smoothing(original_points, 100, 3))
 # ==============================================================================
 
 config = Config()
-config.unit = "mm"
+config.measurement.unit = "mm"
 
 viewer = Viewer(config=config)
 viewer.scene.add(original_points, pointcolor=(0.0, 0.0, 0.0), pointsize=3)

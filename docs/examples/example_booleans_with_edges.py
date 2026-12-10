@@ -1,5 +1,6 @@
 from compas.datastructures import Mesh
 from compas.geometry import Box
+from compas.geometry import Frame
 from compas.geometry import Line
 from compas.geometry import Sphere
 from compas_viewer import Viewer
@@ -9,8 +10,8 @@ from compas_cgal.booleans import boolean_difference_mesh_mesh_with_edges
 
 def input():
     """Two triangle meshes that intersect."""
-    A = Box(2).to_vertices_and_faces(triangulated=True)
-    B = Sphere(1, point=[1, 1, 1]).to_vertices_and_faces(u=64, v=64, triangulated=True)
+    A = Box(2).to_tessellation().to_vertices_and_triangles()
+    B = Sphere(1, frame=Frame(point=[1, 1, 1])).to_tessellation(nu=64, nv=64, quad_diagonal="02").to_vertices_and_triangles()
     return A, B
 
 
@@ -29,7 +30,7 @@ intersection_lines = [Line(V[i], V[j]) for i, j in E.tolist()]
 # =============================================================================
 
 viewer = Viewer()
-viewer.scene.add(mesh, lineswidth=1, show_points=False)
+viewer.scene.add(mesh, linewidth=1, show_points=False)
 group = viewer.scene.add_group(name="Intersection curve")
 group.add_from_list(intersection_lines, linewidth=3, linecolor=(1.0, 0.0, 0.0))
 

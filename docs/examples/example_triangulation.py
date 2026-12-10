@@ -1,10 +1,9 @@
 from compas.datastructures import Mesh
 from compas.geometry import Polygon
 from compas.geometry import Translation
+from compas.geometry import conforming_delaunay_triangulation
+from compas.geometry import constrained_delaunay_triangulation
 from compas_viewer import Viewer
-
-from compas_cgal.triangulation import conforming_delaunay_triangulation
-from compas_cgal.triangulation import refined_delaunay_mesh
 
 boundary = Polygon.from_sides_and_radius_xy(64, 4)
 
@@ -17,21 +16,18 @@ hole4 = hole.transformed(Translation.from_vector([0, -2, 0]))
 
 holes = [hole1, hole2, hole3, hole4]
 
-V, F = conforming_delaunay_triangulation(
+cdt = constrained_delaunay_triangulation(
     boundary,
     holes=holes,
 )
+cdt = Mesh.from_vertices_and_faces(*cdt)
 
-cdt = Mesh.from_vertices_and_faces(V, F)
-
-V, F = refined_delaunay_mesh(
+rdm = conforming_delaunay_triangulation(
     boundary,
     holes=holes,
-    maxlength=0.5,
-    is_optimized=True,
+    max_edge_length=0.5,
 )
-
-rdm = Mesh.from_vertices_and_faces(V, F)
+rdm = Mesh.from_vertices_and_faces(*rdm)
 
 # ==============================================================================
 # Visualize

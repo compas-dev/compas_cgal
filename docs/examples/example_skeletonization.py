@@ -23,8 +23,8 @@ scale = Scale.from_factors([5, 5, 5])
 translation = Translation.from_vector([0, 0, 2])
 
 mesh = Mesh.from_off(input_file).transformed(translation * rotation * scale)
-
-v, f = mesh.to_vertices_and_faces(triangulated=True)
+mesh = mesh.triangulated()
+v, f = mesh.to_vertices_and_faces()
 
 # =============================================================================
 # Skeleton
@@ -48,6 +48,6 @@ viewer.renderer.camera.position = [-5, -5, 1.5]
 viewer.scene.add(mesh, opacity=0.5, show_points=False)
 
 for polyline in polylines:
-    viewer.scene.add(polyline, linewidth=5, show_points=True)
+    viewer.scene.add(polyline, linewidth=2, show_points=True)
 
 viewer.show()
