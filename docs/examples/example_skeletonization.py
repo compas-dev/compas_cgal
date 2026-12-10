@@ -48,6 +48,6 @@ viewer.renderer.camera.position = [-5, -5, 1.5]
 viewer.scene.add(mesh, opacity=0.5, show_points=False)
 
 for polyline in polylines:
-    viewer.scene.add(polyline, linewidth=5, show_points=True)
+    viewer.scene.add(polyline, linewidth=2, show_points=True)
 
 viewer.show()

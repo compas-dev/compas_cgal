@@ -28,7 +28,7 @@ from compas_cgal.booleans import split_by_source
 # =============================================================================
 
 cube = Box(2).to_tessellation().to_vertices_and_triangles()
-sphere = Sphere(1.3, frame=Frame(point=[0, 0, 0])).to_tessellation(nu=64, nv=64).to_vertices_and_triangles()
+sphere = Sphere(1.3, frame=Frame(point=[0, 0, 0])).to_tessellation(nu=64, nv=64, quad_diagonal="02").to_vertices_and_triangles()
 
 
 def cylinder_along(axis, radius=0.8):
@@ -39,7 +39,7 @@ def cylinder_along(axis, radius=0.8):
         frame = Frame([0, 0, 0], [0, 0, 1], [1, 0, 0])
     else:  # "z"
         frame = Frame([0, 0, 0], [1, 0, 0], [0, 1, 0])
-    return Cylinder(radius, 4.0, frame).to_tessellation(nu=48).to_vertices_and_triangles()
+    return Cylinder(radius, 4.0, frame).to_tessellation(nu=48, quad_diagonal="02").to_vertices_and_triangles()
 
 
 cyl_x = cylinder_along("x")
@@ -94,10 +94,10 @@ if USE_SPLIT:
         viewer.scene.add(
             submesh,
             facecolor=palette[mesh_id],
-            lineswidth=1,
+            linewidth=1,
             show_points=False,
             show_lines=True,
         )
 else:
-    viewer.scene.add(mesh, facecolor=facecolor, lineswidth=1, show_points=False, show_lines=True)
+    viewer.scene.add(mesh, facecolor=facecolor, linewidth=1, show_points=False, show_lines=True)
 viewer.show()

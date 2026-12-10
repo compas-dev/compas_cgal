@@ -15,7 +15,7 @@ from compas_viewer import Viewer
 box = Box(2)
 A = box.to_tessellation().to_vertices_and_triangles()
 sphere = Sphere(1, frame=Frame(point=[1, 1, 1]))
-B = sphere.to_tessellation(nu=64, nv=64).to_vertices_and_triangles()
+B = sphere.to_tessellation(nu=64, nv=64, quad_diagonal="02").to_vertices_and_triangles()
 
 
 # =============================================================================
@@ -41,8 +41,8 @@ union.transform(Translation.from_vector([2, 0, 0]))
 
 viewer = Viewer()
 
-viewer.scene.add(difference, lineswidth=1, show_points=False)
-viewer.scene.add(intersection, lineswidth=1, show_points=False)
-viewer.scene.add(union, lineswidth=1, show_points=False)
+viewer.scene.add(difference, linewidth=1, show_points=False)
+viewer.scene.add(intersection, linewidth=1, show_points=False)
+viewer.scene.add(union, linewidth=1, show_points=False)
 
 viewer.show()

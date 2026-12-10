@@ -28,5 +28,5 @@ viewer = Viewer(config=config)
 viewer.scene.add(mesh, use_vertexcolors=True, vertexcolor=colors, show_lines=False)
 viewer.scene.add(source, pointcolor=Color.black(), pointsize=20)
 for polyline in polylines:
-    viewer.scene.add(Polyline(polyline), linecolor=Color.black(), lineswidth=5)
+    viewer.scene.add(Polyline(polyline), linecolor=Color.black(), linewidth=2)
 viewer.show()

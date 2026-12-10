@@ -11,7 +11,7 @@ from compas_cgal.booleans import boolean_difference_mesh_mesh_with_edges
 def input():
     """Two triangle meshes that intersect."""
     A = Box(2).to_tessellation().to_vertices_and_triangles()
-    B = Sphere(1, frame=Frame(point=[1, 1, 1])).to_tessellation(nu=64, nv=64).to_vertices_and_triangles()
+    B = Sphere(1, frame=Frame(point=[1, 1, 1])).to_tessellation(nu=64, nv=64, quad_diagonal="02").to_vertices_and_triangles()
     return A, B
 
 

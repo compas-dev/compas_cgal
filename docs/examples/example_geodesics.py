@@ -118,7 +118,7 @@ for pt in make_source_points(src1, (0, 0)):
     g1.add(pt, pointcolor=Color.black(), pointsize=20)
 
 for pl in make_isolines(src1, (X_OFF, 0)):
-    g1.add(pl, linecolor=Color.red(), lineswidth=5)
+    g1.add(pl, linecolor=Color.red(), linewidth=2)
 
 for m, c in make_split_meshes(src1, (2 * X_OFF, 0)):
     g1.add(m, facecolor=c, show_lines=False)
@@ -138,7 +138,7 @@ for pt in make_source_points(src2, (0, -Y_OFF)):
     g2.add(pt, pointcolor=Color.black(), pointsize=20)
 
 for pl in make_isolines(src2, (X_OFF, -Y_OFF)):
-    g2.add(pl, linecolor=Color.red(), lineswidth=5)
+    g2.add(pl, linecolor=Color.red(), linewidth=2)
 
 for m, c in make_split_meshes(src2, (2 * X_OFF, -Y_OFF)):
     g2.add(m, facecolor=c, show_lines=False)

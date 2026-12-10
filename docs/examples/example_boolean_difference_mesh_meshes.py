@@ -26,7 +26,7 @@ from compas_cgal.booleans import boolean_chain
 # =============================================================================
 
 cube = Box(2).to_tessellation().to_vertices_and_triangles()
-sphere = Sphere(radius=1.3).to_tessellation(nu=64, nv=64).to_vertices_and_triangles()
+sphere = Sphere(radius=1.3).to_tessellation(nu=64, nv=64, quad_diagonal="02").to_vertices_and_triangles()
 
 
 def cylinder_along(axis: Literal["x", "y", "z"], radius: float = 0.8) -> VerticesFaces:
@@ -41,7 +41,7 @@ def cylinder_along(axis: Literal["x", "y", "z"], radius: float = 0.8) -> Vertice
         frame = Frame([0, 0, 0], [0, 0, 1], [1, 0, 0])
     else:  # "z"
         frame = Frame([0, 0, 0], [1, 0, 0], [0, 1, 0])
-    return Cylinder(radius, 4.0, frame).to_tessellation(nu=48).to_vertices_and_triangles()
+    return Cylinder(radius, 4.0, frame).to_tessellation(nu=48, quad_diagonal="02").to_vertices_and_triangles()
 
 
 V, F = boolean_chain(

@@ -14,7 +14,7 @@ box = Box(2)
 A = box.to_tessellation().to_vertices_and_triangles()
 
 sphere = Sphere(1, frame=Frame(point=[1, 1, 1]))
-B = sphere.to_tessellation(nu=32, nv=32).to_vertices_and_triangles()
+B = sphere.to_tessellation(nu=64, nv=64, quad_diagonal="02").to_vertices_and_triangles()
 
 # ==============================================================================
 # Compute the intersections
@@ -52,13 +52,15 @@ viewer.scene.add(
     facecolor=(0.0, 1.0, 0.0),
     show_points=False,
     opacity=0.3,
+    nu=64,
+    nv=64,
 )
 
 for polyline in polylines:
     viewer.scene.add(
         polyline,
         linecolor=(0.0, 0.0, 1.0),
-        lineswidth=3,
+        linewidth=3,
         pointcolor=(0.0, 0.0, 1.0),
         pointsize=20,
         show_points=True,

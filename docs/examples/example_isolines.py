@@ -66,6 +66,6 @@ viewer = Viewer()
 viewer.scene.add(mesh, show_lines=False)
 
 for pts in polylines:
-    viewer.scene.add(Polyline(pts), linecolor=Color.red(), lineswidth=3)
+    viewer.scene.add(Polyline(pts), linecolor=Color.red(), linewidth=3)
 
 viewer.show()
