@@ -128,7 +128,8 @@ CMAKE_POLICY_DEFAULT_CMP0135 = "NEW"
 [tool.cibuildwheel]
 build = ["cp312-*"] # One CPython 3.12 stable-ABI wheel supports Python 3.12+.
 build-verbosity = 3
-test-requires = ["numpy>=1.26", "compas>=3.0,<4", "pytest", "build"]
+# The wheel already installs NumPy and COMPAS. Keep shell redirection characters out of test-requires on Windows.
+test-requires = ["pytest", "build"]
 test-command = "pip list && pytest {project}/tests"
 build-frontend = "pip"
 manylinux-x86_64-image = "manylinux_2_28"

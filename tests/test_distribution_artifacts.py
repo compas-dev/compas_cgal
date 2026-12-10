@@ -79,7 +79,10 @@ def test_cibuildwheel_uses_the_published_compas_requirement(workflow_name: str) 
     lock = tomllib.loads((repository / "uv.lock").read_text(encoding="utf-8"))
     compas = next(package for package in lock["package"] if package["name"] == "compas")
 
-    assert "compas>=3.0,<4" in pyproject["tool"]["cibuildwheel"]["test-requires"]
+    assert "compas>=3.0,<4" in pyproject["project"]["dependencies"]
+    assert "numpy>=1.26" in pyproject["project"]["dependencies"]
+    test_requirements = pyproject["tool"]["cibuildwheel"]["test-requires"]
+    assert not any("<" in requirement or ">" in requirement for requirement in test_requirements)
     assert compas["source"] == {"registry": "https://pypi.org/simple"}
     assert "CIBW_BEFORE_TEST:" not in workflow
     assert "CIBW_TEST_REQUIRES:" not in workflow
