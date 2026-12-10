@@ -27,7 +27,7 @@ c3 = c1.difference(c2)
 # ==============================================================================
 
 config = Config()
-config.unit = "mm"
+config.measurement.unit = "mm"
 
 viewer = Viewer(config=config)
 

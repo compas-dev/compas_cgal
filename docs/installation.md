@@ -53,12 +53,15 @@ uv run invoke check
 These commands do not hide native provisioning: the initial build and every C++
 rebuild still use the explicit `uv sync` commands above.
 
-The dependency groups in `pyproject.toml` are the single dependency source of
-truth. Until the compatible COMPAS 3 release is available from PyPI, uv resolves
-the exact coordinated COMPAS candidate recorded in `[tool.uv.sources]`. A clean
-checkout therefore remains reproducible without depending on a sibling
-repository. For coordinated local development, use an uncommitted uv override
-rather than changing the canonical lock.
+`pyproject.toml` declares the supported COMPAS 3 range, and `uv.lock` records
+the exact release from PyPI used for development and CI. For coordinated local
+development, use an uncommitted uv override.
+
+Install COMPAS Viewer 3 from the lock to run the visualization examples.
+
+```bash
+uv sync --frozen --group viz
+```
 
 ## Dev Install
 

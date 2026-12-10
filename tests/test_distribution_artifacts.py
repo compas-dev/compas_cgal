@@ -24,8 +24,6 @@ NATIVE_MODULES = (
     "_triangulation",
     "_types_std",
 )
-COMPAS_CANDIDATE = "3c1a2e8e0e5c4c14292ecf4bb38c82e5b977273e"
-VIEWER_CANDIDATE = "cf5a5195bda840a511319d6b7201978af68c15e3"
 
 
 @pytest.fixture
@@ -74,15 +72,17 @@ def test_python_file_does_not_count_as_native_extension(tmp_path: Path, verifier
 
 
 @pytest.mark.parametrize("workflow_name", ["build.yml", "release.yml"])
-def test_cibuildwheel_installs_compas_candidate_before_wheel(workflow_name: str) -> None:
-    workflow_path = Path(__file__).parents[1] / ".github" / "workflows" / workflow_name
-    workflow = workflow_path.read_text(encoding="utf-8")
-    before_test, test_requirements = workflow.split("CIBW_BEFORE_TEST:", maxsplit=1)[1].split("CIBW_TEST_REQUIRES:", maxsplit=1)
-    test_requirements = test_requirements.splitlines()[0]
+def test_cibuildwheel_uses_the_published_compas_requirement(workflow_name: str) -> None:
+    repository = Path(__file__).parents[1]
+    workflow = (repository / ".github" / "workflows" / workflow_name).read_text(encoding="utf-8")
+    pyproject = tomllib.loads((repository / "pyproject.toml").read_text(encoding="utf-8"))
+    lock = tomllib.loads((repository / "uv.lock").read_text(encoding="utf-8"))
+    compas = next(package for package in lock["package"] if package["name"] == "compas")
 
-    assert COMPAS_CANDIDATE in before_test
-    assert "pip install" in before_test
-    assert "compas" not in test_requirements.lower()
+    assert "compas>=3.0,<4" in pyproject["tool"]["cibuildwheel"]["test-requires"]
+    assert compas["source"] == {"registry": "https://pypi.org/simple"}
+    assert "CIBW_BEFORE_TEST:" not in workflow
+    assert "CIBW_TEST_REQUIRES:" not in workflow
 
 
 @pytest.mark.parametrize("workflow_name", ["build.yml", "release.yml"])
@@ -103,7 +103,6 @@ def test_wheel_smoke_type_checks_the_installed_distribution() -> None:
 
     assert "Verify installed wheel type contract" in wheel_smoke
     assert "cp tests/typing/*.py" in wheel_smoke
-    assert wheel_smoke.count("PIP_CONSTRAINT: ${{ github.workspace }}/.github/constraints/compas-candidate.txt") == 2
     assert 'python -m venv "$type_venv"' in wheel_smoke
     assert 'type_python="$type_venv/Scripts/python.exe"' in wheel_smoke
     assert 'type_python="$type_venv/bin/python"' in wheel_smoke
@@ -158,28 +157,28 @@ def test_quality_gates_include_executable_documentation_examples() -> None:
     assert "uv run ruff check ." in workflow
 
 
-def test_visualization_extra_uses_exact_viewer_candidate() -> None:
+def test_visualization_group_uses_the_published_viewer() -> None:
     repository = Path(__file__).parents[1]
     pyproject = tomllib.loads((repository / "pyproject.toml").read_text(encoding="utf-8"))
-    source = pyproject["tool"]["uv"]["sources"]["compas-viewer"]
+    lock = tomllib.loads((repository / "uv.lock").read_text(encoding="utf-8"))
+    viewer = next(package for package in lock["package"] if package["name"] == "compas-viewer")
 
-    assert source == {
-        "git": "https://github.com/compas-dev/compas_viewer.git",
-        "rev": VIEWER_CANDIDATE,
-    }
+    assert "compas-viewer>=3,<4" in pyproject["dependency-groups"]["viz"]
+    assert viewer["source"] == {"registry": "https://pypi.org/simple"}
 
 
-def test_candidate_workflows_trigger_for_c3_upgrade() -> None:
+def test_workflows_target_main() -> None:
     repository = Path(__file__).parents[1]
 
     for workflow_name in ("build.yml", "docs.yml", "pr-checks.yml"):
         workflow = (repository / ".github" / "workflows" / workflow_name).read_text(encoding="utf-8")
         pull_request_trigger = workflow.split("pull_request:", maxsplit=1)[1].splitlines()[1]
-        assert "c3-upgrade" in pull_request_trigger
+        assert pull_request_trigger.strip() == "branches: [main]"
 
-    build = (repository / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
-    push_trigger = build.split("push:", maxsplit=1)[1].splitlines()[1]
-    assert "c3-upgrade" in push_trigger
+    for workflow_name in ("build.yml", "release.yml"):
+        workflow = (repository / ".github" / "workflows" / workflow_name).read_text(encoding="utf-8")
+        push_trigger = workflow.split("push:", maxsplit=1)[1].splitlines()[1]
+        assert push_trigger.strip() == "branches: [main]"
 
 
 def test_numpy_compatibility_gate_covers_lowest_and_current_runtime_and_typing() -> None:
@@ -195,7 +194,6 @@ def test_numpy_compatibility_gate_covers_lowest_and_current_runtime_and_typing()
     assert 'scipy: "scipy"' in compatibility
     assert 'uv pip install --python .venv --upgrade "${{ matrix.numpy }}" "${{ matrix.scipy }}"' in compatibility
     assert workflow.count("dependency-groups: dev,viz") == 2
-    assert workflow.count('extras: ""') == 2
     assert "uv run --no-sync pytest" in compatibility
     assert "uv run --no-sync pyright" in compatibility
     assert "PYTHONPATH=src uv run --no-sync pyright --verifytypes compas_cgal --ignoreexternal" in compatibility

@@ -58,7 +58,7 @@ docs = [
     "mkdocstrings[python]>=0.30",
     "pydantic>=2.10",
 ]
-viz = ["compas-viewer>=2"]
+viz = ["compas-viewer>=3,<4"]
 
 [project.urls]
 Homepage = "https://github.com/compas-dev/compas_cgal"
@@ -68,10 +68,6 @@ compas_cgal_booleans = "compas_cgal.plugins.booleans"
 compas_cgal_intersections = "compas_cgal.plugins.intersections"
 compas_cgal_trimesh = "compas_cgal.plugins.trimesh"
 compas_cgal_triangulation = "compas_cgal.plugins.triangulation"
-
-[tool.uv.sources]
-compas = { git = "https://github.com/compas-dev/compas.git", rev = "3c1a2e8e0e5c4c14292ecf4bb38c82e5b977273e" }
-compas-viewer = { git = "https://github.com/compas-dev/compas_viewer.git", rev = "cf5a5195bda840a511319d6b7201978af68c15e3" }
 
 # ============================================================================
 # replace pytest.ini

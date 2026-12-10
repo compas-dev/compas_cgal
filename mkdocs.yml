@@ -1,5 +1,5 @@
 site_name: COMPAS CGAL
-site_url: https://github.com/compas-dev/compas_cgal/
+site_url: https://compas.dev/compas_cgal/
 
 repo_name: compas-dev/compas_cgal
 repo_url: https://github.com/compas-dev/compas_cgal/
@@ -7,7 +7,7 @@ repo_url: https://github.com/compas-dev/compas_cgal/
 copyright: Copyright &copy; ETH Zurich - Block Research Group
 
 extra:
-  homepage: https://compas-dev.github.io/compas_cgal/
+  homepage: https://compas.dev/compas_cgal/
   version:
     provider: mike
 
@@ -80,6 +80,8 @@ markdown_extensions:
 
 plugins:
   - search
+  - mike:
+      alias_type: redirect
   - mkdocstrings:
       default_handler: python
       handlers:

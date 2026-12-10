@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Aligned type annotations and numerical APIs with the core structural contracts: triangle-mesh operations use raw `(vertices, triangles)` data at the backend boundary, accept NumPy-compatible numerical inputs without requiring `Tessellation`, and return structural results suitable for direct array use.
 * Kept Delaunay and constrained triangulation explicitly scoped to planar input domains.
 * Raised the COMPAS dependency to `compas>=3.0,<4` for the synchronized structural and plugin contracts.
+* Switched CI to the published COMPAS 3 release and `compas-actions@v2`, with pull request and push checks targeting `main`.
+* Switched the visualization dependency group to the published COMPAS Viewer 3 release.
 * `exact_geodesic_distances_from_points` and `ExactGeodesicSolver.solve_from_points` accept a list of points (e.g. `compas.geometry.Point`), not only an array.
 * `isolines` accepts the scalar values directly, in addition to a vertex attribute name.
 

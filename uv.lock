@@ -416,13 +416,18 @@ wheels = [
 [[package]]
 name = "compas"
 version = "3.0.0"
-source = { git = "https://github.com/compas-dev/compas.git?rev=3c1a2e8e0e5c4c14292ecf4bb38c82e5b977273e#3c1a2e8e0e5c4c14292ecf4bb38c82e5b977273e" }
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "mapbox-earcut" },
     { name = "networkx" },
     { name = "numpy" },
     { name = "scipy" },
     { name = "shapely" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a3/b2/39a55c2ebb32320bb9ebaed8fe588563b57135c6540ac927b3345b67286a/compas-3.0.0.tar.gz", hash = "sha256:f3dafa227c449f5fa469b75a1a821fc79dc5261d57ca1d0f95f6a96df3989f78", size = 563131, upload-time = "2026-12-09T12:32:22.933Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/86/ab/7198caf0594c2b6e6b3c5374a5aea0c2a73867e022d9d59435afecbdd0ef/compas-3.0.0-py3-none-any.whl", hash = "sha256:7e9f44a0df844776f976f37ac3e0ef79f32cc6a01706cc7d38d1966dba8c6908", size = 704432, upload-time = "2026-12-09T12:32:21.085Z" },
 ]
 
 [[package]]
@@ -486,7 +491,7 @@ viz = [
 
 [package.metadata]
 requires-dist = [
-    { name = "compas", git = "https://github.com/compas-dev/compas.git?rev=3c1a2e8e0e5c4c14292ecf4bb38c82e5b977273e" },
+    { name = "compas", specifier = ">=3.0,<4" },
     { name = "numpy", specifier = ">=1.26" },
 ]
 
@@ -537,7 +542,7 @@ docs = [
     { name = "scikit-build-core", specifier = ">=0.10" },
     { name = "twine", specifier = ">=6" },
 ]
-viz = [{ name = "compas-viewer", git = "https://github.com/compas-dev/compas_viewer.git?rev=cf5a5195bda840a511319d6b7201978af68c15e3" }]
+viz = [{ name = "compas-viewer", specifier = ">=3,<4" }]
 
 [[package]]
 name = "compas-invocations2"
@@ -555,14 +560,18 @@ wheels = [
 
 [[package]]
 name = "compas-viewer"
-version = "2.0.2"
-source = { git = "https://github.com/compas-dev/compas_viewer.git?rev=cf5a5195bda840a511319d6b7201978af68c15e3#cf5a5195bda840a511319d6b7201978af68c15e3" }
+version = "3.0.0"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "compas" },
     { name = "freetype-py" },
     { name = "pillow" },
     { name = "pyopengl" },
     { name = "pyside6" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/61/76/206ec7d9a497af43bc46031d290c23ad81126fe523964dce84de4ecfe97b/compas_viewer-3.0.0.tar.gz", hash = "sha256:85de4b0a473ac39d0733c6ce128843807d45b054a76df4ef05ec80e902cf9fdc", size = 771564, upload-time = "2026-12-10T21:07:43.973Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/33/32/4fd952f29f8c3309ec401e85290b58a423bdfd126c3a2ba11ab4caabd533/compas_viewer-3.0.0-py3-none-any.whl", hash = "sha256:342b7f1fea308ba580f2ef0d977dd9f0350d6894afe8bd4bc3700a457ef90ca0", size = 638994, upload-time = "2026-12-10T21:07:42.258Z" },
 ]
 
 [[package]]

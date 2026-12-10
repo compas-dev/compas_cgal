@@ -23,6 +23,5 @@ Run tools without activating the environment
     uv run pyright
 
 The ``dev``, ``docs``, and ``viz`` dependency groups in ``pyproject.toml``
-replace the former Conda and requirements manifests. Until COMPAS 3 is
-published, the lock uses the exact coordinated COMPAS Git candidate recorded
-in ``[tool.uv.sources]``.
+replace the former Conda and requirements manifests. The lock records the
+exact COMPAS 3 release from PyPI used for development and CI.
