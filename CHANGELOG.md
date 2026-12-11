@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+### Changed
+
+### Removed
+
+
+## [0.10.0] 2026-12-10
+
+### Added
+
 * Added the exact geodesics example (`docs/examples/example_geodesics_exact.py`) with screenshot.
 * Restored the developer guide as Markdown pages (`docs/devguide.md`, `docs/devguide/`) and added it to the nav.
 * Documented source installation with conda, uv and pixi in `docs/installation.md`.
