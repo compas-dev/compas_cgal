@@ -78,6 +78,11 @@ type SkeletonVertexMapping = list[tuple[list[int], list[int]]]
 the first list has indices of original mesh vertices that contracted to the skeleton edge's start vertex,
 the second list has indices that contracted to the skeleton edge's end vertex."""
 
+type FloatNx2 = Annotated[Float64Array, Literal["N", 2]]
+
+type PolygonWithHolesNumpy = tuple[FloatNx2, list[FloatNx2]]
+"""A planar polygon as its boundary (Nx2, counter-clockwise) and its holes (each Mx2, clockwise)."""
+
 type Planes = Sequence[Plane | tuple[PointLike, VectorLike]]
 """A sequence of planes, with each plane defined as an actual Plane object,
 or as a tuple of a point and normal vector, with each point represented by a Point object or an equivalent list of coordinates,
@@ -89,12 +94,14 @@ __all__ = [
     "DelaunayResult",
     "FacesNumpy",
     "DualMeshNumpy",
+    "FloatNx2",
     "FloatNx2Or3",
     "FloatNx3",
     "IntNx2",
     "IntNx3",
     "IntNx4",
     "Planes",
+    "PolygonWithHolesNumpy",
     "PolylinesNumpy",
     "PolylinesNumpySkeleton",
     "SkeletonData",
