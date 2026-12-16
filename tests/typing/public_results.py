@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from typing import Literal
 from typing import assert_type
 
+import numpy as np
 from compas.datastructures import Graph
 from compas.datastructures import Mesh
 from compas.geometry import Line
@@ -15,6 +16,7 @@ from compas.typing import Float64Array
 from compas.typing import Int32Array
 from compas.typing import PointsLike
 from compas.typing import VerticesFaces
+from numpy.typing import NDArray
 
 from compas_cgal.booleans import boolean_chain
 from compas_cgal.booleans import boolean_chain_with_face_source
@@ -30,6 +32,7 @@ from compas_cgal.booleans import boolean_union_mesh_mesh_with_edges
 from compas_cgal.booleans import boolean_union_mesh_mesh_with_face_source
 from compas_cgal.booleans import split_by_source
 from compas_cgal.booleans import split_mesh_mesh
+from compas_cgal.convex_hull_2 import convex_hull
 from compas_cgal.geodesics import ExactGeodesicSolver
 from compas_cgal.geodesics import HeatGeodesicSolver
 from compas_cgal.geodesics import exact_geodesic_distances
@@ -44,6 +47,13 @@ from compas_cgal.measure import mesh_centroid
 from compas_cgal.measure import mesh_volume
 from compas_cgal.meshing import trimesh_dual
 from compas_cgal.meshing import trimesh_remesh
+from compas_cgal.minkowski_sum_2 import minkowski_sum_polygon_disk
+from compas_cgal.minkowski_sum_2 import minkowski_sum_polyline_disk
+from compas_cgal.point_in_polygon_2 import bounded_side
+from compas_cgal.point_in_polygon_2 import points_in_polygon
+from compas_cgal.polygon_sets_2 import polygon_difference
+from compas_cgal.polygon_sets_2 import polygon_intersection
+from compas_cgal.polygon_sets_2 import polygon_union
 from compas_cgal.polylines import closest_points_on_polyline
 from compas_cgal.polylines import simplify_polyline
 from compas_cgal.polylines import simplify_polylines
@@ -72,11 +82,13 @@ from compas_cgal.subdivision import mesh_subdivide_sqrt3
 from compas_cgal.triangulation import conforming_delaunay_triangulation
 from compas_cgal.triangulation import constrained_delaunay_triangulation
 from compas_cgal.triangulation import delaunay_triangulation
-from compas_cgal.types import DualMeshNumpy
 from compas_cgal.types import DelaunayResult
+from compas_cgal.types import DualMeshNumpy
+from compas_cgal.types import FloatNx2
 from compas_cgal.types import FloatNx3
 from compas_cgal.types import IntNx2
 from compas_cgal.types import IntNx3
+from compas_cgal.types import PolygonWithHolesNumpy
 from compas_cgal.types import PolylinesNumpy
 from compas_cgal.types import PolylinesNumpySkeleton
 from compas_cgal.types import SkeletonData
@@ -141,6 +153,14 @@ def check_public_results(
     assert_type(simplify_polylines([points], 0.1), PolylinesNumpy)
     assert_type(simplify_polyline(points, 0.1), Float64Array)
     assert_type(closest_points_on_polyline(points, points), Float64Array)
+    assert_type(polygon_union([(points, [])]), list[PolygonWithHolesNumpy])
+    assert_type(polygon_intersection([(points, [points])], [(points, [])]), list[PolygonWithHolesNumpy])
+    assert_type(polygon_difference([(points, [])], polygon_union([(points, [])])), list[PolygonWithHolesNumpy])
+    assert_type(minkowski_sum_polyline_disk(points, 1.0, 0.1), PolygonWithHolesNumpy)
+    assert_type(minkowski_sum_polygon_disk((points, [points]), 1.0, 0.1), PolygonWithHolesNumpy)
+    assert_type(bounded_side(points, (points, [])), Int32Array)
+    assert_type(points_in_polygon(points, (points, [])), NDArray[np.bool_])
+    assert_type(convex_hull(points), FloatNx2)
 
     assert_type(project_mesh_on_mesh(mesh, mesh), Mesh)
     assert_type(pull_mesh_on_mesh(mesh, mesh), Mesh)

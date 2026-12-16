@@ -31,11 +31,15 @@ from compas_cgal.subdivision import mesh_subdivide_loop
 
 NATIVE_MODULES = (
     "_booleans",
+    "_convex_hull_2",
     "_geodesics",
     "_intersections",
     "_isolines",
     "_measure",
     "_meshing",
+    "_minkowski_sum_2",
+    "_point_in_polygon_2",
+    "_polygon_sets_2",
     "_polylines",
     "_reconstruction",
     "_skeletonization",

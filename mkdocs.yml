@@ -179,11 +179,15 @@ nav:
       - Triangulation: examples/example_triangulation.md
   - API Reference:
       - compas_cgal.booleans: api/compas_cgal.booleans.md
+      - compas_cgal.convex_hull_2: api/compas_cgal.convex_hull_2.md
       - compas_cgal.geodesics: api/compas_cgal.geodesics.md
       - compas_cgal.intersections: api/compas_cgal.intersections.md
       - compas_cgal.isolines: api/compas_cgal.isolines.md
       - compas_cgal.measure: api/compas_cgal.measure.md
       - compas_cgal.meshing: api/compas_cgal.meshing.md
+      - compas_cgal.minkowski_sum_2: api/compas_cgal.minkowski_sum_2.md
+      - compas_cgal.point_in_polygon_2: api/compas_cgal.point_in_polygon_2.md
+      - compas_cgal.polygon_sets_2: api/compas_cgal.polygon_sets_2.md
       - compas_cgal.polylines: api/compas_cgal.polylines.md
       - compas_cgal.projection: api/compas_cgal.projection.md
       - compas_cgal.reconstruction: api/compas_cgal.reconstruction.md
