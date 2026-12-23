@@ -1,0 +1,26 @@
+name: Dependabot PR status
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+permissions: {}
+
+jobs:
+  changelog-label:
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report the changelog exemption
+        env:
+          HAS_CHANGELOG_EXEMPTION: ${{ contains(github.event.pull_request.labels.*.name, 'no changelog') }}
+        run: |
+          if [[ "$HAS_CHANGELOG_EXEMPTION" == "true" ]]; then
+            echo 'The **no changelog** label is present.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo '::warning::This Dependabot PR is missing the no changelog label.'
+            echo 'The **no changelog** label is missing. See **.github/dependabot.yml** for the configured ecosystems.' >> "$GITHUB_STEP_SUMMARY"
+          fi
