@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+* Added `compas_cgal.polygon_sets_2` with `polygon_union`, `polygon_intersection` and `polygon_difference` of polygons with holes, on CGAL's `Polygon_set_2` with exact constructions.
+* Added `compas_cgal.minkowski_sum_2` with `minkowski_sum_polyline_disk` and `minkowski_sum_polygon_disk`: the band around a polyline and a polygon grown by a radius. The result contains the exact sum and exceeds it by at most a stated tolerance.
+* Added `compas_cgal.point_in_polygon_2` with `bounded_side` and `points_in_polygon`, exact tests of many points against a polygon with holes.
+* Added `compas_cgal.convex_hull_2` with `convex_hull`.
+* Added the `FloatNx2` and `PolygonWithHolesNumpy` types.
+
 ### Changed
 
 ### Removed
